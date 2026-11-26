@@ -113,3 +113,42 @@ details summary { cursor: pointer; }
 .kb-row { display: flex; gap: 10px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); } .kb-row .grow { display: grid; min-width: 0; }
 
 @media (max-width: 900px) { .goal-grid { grid-template-columns: 1fr; } .grid-4 { grid-template-columns: 1fr 1fr; } .cal-cell { min-height: 56px; } }
+
+/* home hub: three channel cards + live side panel */
+.hub-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.hub-card { position: relative; display: grid; gap: 10px; text-align: left; padding: 20px; border: 0; border-radius: 18px; color: #fff; cursor: pointer; font: inherit; min-height: 190px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.12); transition: transform .15s, box-shadow .15s; }
+.hub-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(0,0,0,.18); }
+.hub-whatsapp { background: linear-gradient(135deg, #25D366, #128C7E); }
+.hub-instagram { background: linear-gradient(135deg, #feda75 0%, #fa7e1e 25%, #d62976 55%, #962fbf 80%, #4f5bd5 100%); }
+.hub-facebook { background: linear-gradient(135deg, #1877F2, #0a4fb5); }
+.hub-top { display: flex; align-items: center; gap: 10px; }
+.ch-svg { width: 30px; height: 30px; flex: none; }
+.hub-name { font-size: 20px; font-weight: 750; letter-spacing: -.01em; }
+.hub-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.45); margin-left: auto; display: inline-block; }
+.hub-dot.on { background: #a7f3d0; box-shadow: 0 0 0 0 rgba(167,243,208,.8); animation: hubPulse 2s infinite; }
+.hp-head .hub-dot { margin: 0 4px 0 0; width: 8px; height: 8px; } .hp-head .hub-dot.on { background: #22c55e; }
+@keyframes hubPulse { 0% { box-shadow: 0 0 0 0 rgba(167,243,208,.7); } 70% { box-shadow: 0 0 0 10px rgba(167,243,208,0); } 100% { box-shadow: 0 0 0 0 rgba(167,243,208,0); } }
+.hub-sub { font-size: 13px; opacity: .9; }
+.hub-stats { display: flex; gap: 22px; } .hub-stats span { display: grid; } .hub-stats b { font-size: 26px; line-height: 1; } .hub-stats small { opacity: .85; font-size: 12px; }
+.hub-last { font-size: 12.5px; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(255,255,255,.16); padding: 6px 10px; border-radius: 10px; }
+.hub-open { font-size: 12.5px; font-weight: 700; justify-self: end; }
+.hub-card.flash { animation: hubFlash .9s ease; }
+@keyframes hubFlash { 0% { transform: scale(1); } 30% { transform: scale(1.025); filter: brightness(1.15); } 100% { transform: scale(1); } }
+.hub-kpis { margin-top: 4px; }
+.hub-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); background: var(--surface); box-shadow: -12px 0 32px rgba(0,0,0,.18); transform: translateX(105%); transition: transform .25s ease; z-index: 60; display: flex; flex-direction: column; }
+.hub-panel.open { transform: none; }
+.hub-scrim { position: fixed; inset: 0; background: rgba(2,6,23,.35); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 59; }
+.hub-scrim.open { opacity: 1; pointer-events: auto; }
+.hp-head { display: flex; align-items: center; gap: 10px; padding: 14px 14px; color: #fff; }
+.hp-whatsapp .hp-head { background: linear-gradient(135deg, #25D366, #128C7E); } .hp-instagram .hp-head { background: linear-gradient(135deg, #d62976, #962fbf); } .hp-facebook .hp-head { background: linear-gradient(135deg, #1877F2, #0a4fb5); }
+.hp-head .grow { display: grid; min-width: 0; } .hp-head small { display: flex; align-items: center; gap: 4px; opacity: .9; }
+.hp-head .btn { color: #fff; border-color: rgba(255,255,255,.5); background: rgba(255,255,255,.12); }
+.hp-head .ch-badge { border: 1px solid rgba(255,255,255,.6); }
+.hp-pad { padding: 12px; }
+.hp-quick { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.hp-quick a { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); font-size: 12.5px; font-weight: 600; text-decoration: none; }
+.hp-list { overflow: auto; flex: 1; }
+.hp-msgs { flex: 1; background: var(--chat-bg); }
+.hp-composer { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); }
+.hp-composer textarea { flex: 1; resize: none; min-height: 40px; }
+@media (max-width: 900px) { .hub-cards { grid-template-columns: 1fr; } .hub-card { min-height: 150px; } }

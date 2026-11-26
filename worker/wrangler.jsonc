@@ -69,8 +69,8 @@
     // Contact for phone push services (Web Push VAPID "sub")
     "VAPID_SUBJECT": "https://digital-marketing.hasya7893828468.workers.dev",
     // Facebook Login for Business (Embedded Signup): fill in from developers.facebook.com, then redeploy.
-    "META_APP_ID": "",
-    "META_CONFIG_ID": ""
+    "META_APP_ID": "1112912464984607",
+    "META_CONFIG_ID": "1833295407823285"
   },
   // Secrets (wrangler secret put / .dev.vars): ADMIN_API_KEY, META_APP_SECRET, WHATSAPP_VERIFY_TOKEN, TOKEN_ENCRYPTION_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY.
 

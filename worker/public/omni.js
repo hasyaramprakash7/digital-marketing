@@ -658,7 +658,7 @@ window.OmniModule = function OmniModule(BX) {
         try {
           const FB = await loadFbSdk(cfg.appId, cfg.version);
           FB.login((resp) => { const code = resp?.authResponse?.code; if (code) finish({ code, ...esData }); else toast('Login cancelled', '', { kind: 'info' }); },
-            { config_id: cfg.configId, response_type: 'code', override_default_response_type: true, extras: { setup: {}, featureType: '', sessionInfoVersion: '3' } });
+            { config_id: cfg.configId, response_type: 'code', override_default_response_type: true, ...(cfg.waConfigId && cfg.waConfigId !== cfg.configId ? { extras: { setup: {}, featureType: '', sessionInfoVersion: '3' } } : {}) });
         } catch (err) { toast('Facebook login failed', err.message, { kind: 'error' }); }
       });
     });
@@ -747,9 +747,132 @@ window.OmniModule = function OmniModule(BX) {
   $('#signup-btn')?.addEventListener('click', showSignup);
 
   // ============================================================
+  // Home hub: WhatsApp · Instagram · Facebook cards → live side panel
+  // ============================================================
+  const hub = { open: null, data: {}, chat: null };
+  const CH_ICON = {
+    whatsapp: '<svg viewBox="0 0 24 24" class="ch-svg"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4z"/></svg>',
+    instagram: '<svg viewBox="0 0 24 24" class="ch-svg"><path fill="currentColor" d="M12 7.3A4.7 4.7 0 1 0 16.7 12 4.7 4.7 0 0 0 12 7.3zm0 7.7a3 3 0 1 1 3-3 3 3 0 0 1-3 3zm6-7.9a1.1 1.1 0 1 1-1.1-1.1A1.1 1.1 0 0 1 18 7.1zM21.9 8.2a5.4 5.4 0 0 0-1.5-3.9 5.4 5.4 0 0 0-3.9-1.5C15 2.7 9 2.7 7.5 2.8a5.4 5.4 0 0 0-3.9 1.5A5.4 5.4 0 0 0 2.1 8.2C2 9.7 2 14.3 2.1 15.8a5.4 5.4 0 0 0 1.5 3.9 5.4 5.4 0 0 0 3.9 1.5c1.5.1 7.5.1 9 0a5.4 5.4 0 0 0 3.9-1.5 5.4 5.4 0 0 0 1.5-3.9c.1-1.5.1-6.1 0-7.6zM19.8 18a3 3 0 0 1-1.7 1.7c-1.2.5-4 .4-6.1.4s-4.9.1-6.1-.4A3 3 0 0 1 4.2 18c-.5-1.2-.4-4-.4-6s-.1-4.9.4-6.1A3 3 0 0 1 5.9 4.2C7.1 3.7 9.9 3.8 12 3.8s4.9-.1 6.1.4a3 3 0 0 1 1.7 1.7c.5 1.2.4 4 .4 6.1s.1 4.9-.4 6z"/></svg>',
+    facebook: '<svg viewBox="0 0 24 24" class="ch-svg"><path fill="currentColor" d="M22 12a10 10 0 1 0-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.5h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.3v7A10 10 0 0 0 22 12z"/></svg>',
+  };
+  async function hubLoad(ch) {
+    const s = await loadSummary(true);
+    if (ch === 'whatsapp') {
+      const r = await api('GET', `/chats/${state.tenantId}?limit=30`).catch(() => ({ data: [], unreadChats: 0 }));
+      return { connected: !!s?.setup?.whatsapp, unread: r.unreadChats || 0, items: (r.data || []).map((l) => ({ id: l.phone, name: l.name || `+${l.phone}`, preview: l.lastMessagePreview, at: l.lastMessageAt, unread: l.unreadCount, ai: !l.botPaused })) };
+    }
+    const r = await api('GET', `${T()}/threads?channel=${ch}`).catch(() => ({ data: [] }));
+    const items = (r.data || []).map((t) => ({ id: t._id, name: t.name || 'Customer', preview: t.lastPreview, at: t.lastMessageAt, unread: t.unread, ai: !t.aiPaused, source: t.source }));
+    return { connected: ch === 'instagram' ? !!s?.connection?.igUserId : !!s?.connection?.pageId, unread: items.filter((x) => x.unread).length, items };
+  }
+  async function renderHub() {
+    const s = await loadSummary(true);
+    const conn = s?.connection || {};
+    page().innerHTML = `<div class="page-inner">
+      <div class="page-head"><div><h1>${esc(state.tenant.profile?.displayName || state.tenant.businessName)}</h1><p>Your three channels, live. Tap one to open it in the side panel.</p></div><span class="spacer"></span><a class="btn" href="#/setup">${icon('sparkle')}Setup</a></div>
+      <div class="hub-cards">${['whatsapp', 'instagram', 'facebook'].map((ch) => `<button type="button" class="hub-card hub-${ch}" data-ch="${ch}">
+        <span class="hub-top">${CH_ICON[ch]}<span class="hub-name">${esc(CH[ch].label)}</span><span class="hub-dot" id="hub-dot-${ch}"></span></span>
+        <span class="hub-sub" id="hub-sub-${ch}">${ch === 'whatsapp' ? (s?.setup?.whatsapp ? 'Connected' : 'Not connected') : ch === 'instagram' ? (conn.igUsername ? `@${esc(conn.igUsername)}` : 'Not connected') : (conn.pageName ? esc(conn.pageName) : 'Not connected')}</span>
+        <span class="hub-stats"><span><b id="hub-unread-${ch}">–</b><small>unread</small></span><span><b id="hub-chats-${ch}">–</b><small>chats</small></span></span>
+        <span class="hub-last" id="hub-last-${ch}">Loading…</span><span class="hub-open">Open live ›</span></button>`).join('')}</div>
+      <div class="kpis hub-kpis">${[['New leads', s?.counts?.stages?.new || 0], ['Qualified', s?.counts?.stages?.qualified || 0], ['Booked', s?.counts?.stages?.booked || 0], ['Won', s?.counts?.stages?.won || 0], ['Scheduled posts', s?.counts?.scheduledPosts || 0]].map(([l, v]) => `<div class="card kpi"><span class="label">${esc(l)}</span><span class="value">${v}</span></div>`).join('')}</div>
+      <div class="grid-3 omni-links"><a class="card card-pad link-card" href="#/home"><span class="section-icon">${icon('layers')}</span><div><strong>Omni-Inbox</strong><small>All chats in one list</small></div></a><a class="card card-pad link-card" href="#/ads"><span class="section-icon amber">${icon('megaphone')}</span><div><strong>Ads Hub</strong><small>${s?.counts?.activeAds || 0} active ads</small></div></a><a class="card card-pad link-card" href="#/crm"><span class="section-icon indigo">${icon('flag')}</span><div><strong>CRM & Bookings</strong><small>Kanban + calendar</small></div></a></div></div>
+      <aside class="hub-panel" id="hub-panel" aria-hidden="true"></aside><div class="hub-scrim" id="hub-scrim"></div>`;
+    hydrateIcons(page());
+    $$('.hub-card').forEach((b) => b.addEventListener('click', () => openPanel(b.dataset.ch)));
+    $('#hub-scrim').addEventListener('click', closePanel);
+    await Promise.all(['whatsapp', 'instagram', 'facebook'].map(async (ch) => { hub.data[ch] = await hubLoad(ch); paintHubCard(ch); }));
+    if (hub.open) openPanel(hub.open);
+  }
+  function paintHubCard(ch) {
+    const d = hub.data[ch]; if (!d || !$(`#hub-unread-${ch}`)) return;
+    $(`#hub-unread-${ch}`).textContent = d.unread; $(`#hub-chats-${ch}`).textContent = d.items.length;
+    const last = d.items[0]; $(`#hub-last-${ch}`).textContent = last ? `${last.name}: ${last.preview || ''}`.slice(0, 70) : (d.connected ? 'No messages yet' : 'Connect in Setup');
+    $(`#hub-dot-${ch}`).className = `hub-dot ${d.connected ? 'on' : ''}`;
+  }
+  function closePanel() { hub.open = null; hub.chat = null; $('#hub-panel')?.classList.remove('open'); $('#hub-scrim')?.classList.remove('open'); }
+  async function openPanel(ch) {
+    hub.open = ch; hub.chat = null;
+    const el = $('#hub-panel'); if (!el) return;
+    el.classList.add('open'); $('#hub-scrim').classList.add('open'); el.setAttribute('aria-hidden', 'false');
+    el.className = `hub-panel open hp-${ch}`;
+    hub.data[ch] ||= await hubLoad(ch);
+    paintPanel();
+  }
+  function paintPanel() {
+    const ch = hub.open; const el = $('#hub-panel'); const d = hub.data[ch]; if (!ch || !el || !d) return;
+    if (hub.chat) return paintPanelChat();
+    const full = { whatsapp: '#/inbox', instagram: '#/instagram', facebook: '#/facebook' }[ch];
+    el.innerHTML = `<div class="hp-head">${CH_ICON[ch]}<div class="grow"><strong>${esc(CH[ch].label)}</strong><small>${d.connected ? '<span class="hub-dot on"></span> Live' : 'Not connected'}</small></div><a class="btn sm" href="${full}">Full screen</a><button class="btn icon ghost" id="hp-close" aria-label="Close">${icon('x')}</button></div>
+      ${d.connected ? '' : `<div class="hp-pad">${notConnected(ch === 'whatsapp' ? 'WhatsApp number' : ch === 'instagram' ? 'Instagram business account' : 'Facebook Page')}</div>`}
+      <div class="hp-quick">${ch === 'whatsapp' ? `<a href="#/broadcast">${icon('megaphone', 'sm')}Broadcast</a><a href="#/whatsapp">${icon('template', 'sm')}Templates</a><a href="#/flow">${icon('layers', 'sm')}Booking flow</a>` : ch === 'instagram' ? `<a href="#/instagram">${icon('reply', 'sm')}Comment-to-DM</a><a href="#/content">${icon('calendar', 'sm')}Schedule Reel</a><a href="#/ads">${icon('megaphone', 'sm')}Ads</a>` : `<a href="#/facebook">${icon('list', 'sm')}Lead forms</a><a href="#/content">${icon('calendar', 'sm')}Schedule post</a><a href="#/ads">${icon('megaphone', 'sm')}Ads</a>`}</div>
+      <div class="hp-list">${d.items.length ? d.items.map((x) => `<button type="button" class="oi-item" data-id="${esc(x.id)}"><span class="oi-av">${avatar(x.name, x.id)}</span><span class="oi-main"><span class="row"><strong>${esc(x.name)}</strong><span class="spacer"></span><small class="muted">${esc(shortWhen(x.at))}</small></span><span class="row"><small class="muted oi-prev">${esc(x.preview || '')}</small><span class="spacer"></span>${x.unread ? `<span class="badge">${x.unread}</span>` : ''}</span><span class="row"><span class="pill ${x.ai ? 'd-READ' : 'd-QUEUED'}">${x.ai ? 'AI Active' : 'Human'}</span>${x.source ? `<small class="muted">${esc(x.source)}</small>` : ''}</span></span></button>`).join('') : '<div class="empty"><p>No conversations yet. New messages appear here instantly.</p></div>'}</div>`;
+    hydrateIcons(el);
+    $('#hp-close').addEventListener('click', closePanel);
+    $$('.hp-list .oi-item', el).forEach((b) => b.addEventListener('click', () => openPanelChat(b.dataset.id)));
+  }
+  async function openPanelChat(id) {
+    const ch = hub.open;
+    try {
+      if (ch === 'whatsapp') {
+        const r = await api('GET', `/chats/${state.tenantId}/${id}/messages?limit=60`);
+        hub.chat = { id, name: r.lead?.name || `+${id}`, open: r.lead?.lastInboundAt && Date.now() - new Date(r.lead.lastInboundAt) < 24 * 3600e3, messages: (r.data || []).map((m) => ({ _id: m._id, direction: m.direction, sentBy: m.sentBy, text: m.text || (m.meta?.label || `[${m.type}]`), createdAt: m.createdAt })) };
+        api('POST', `/chats/${state.tenantId}/${id}/read`).catch(() => {});
+      } else {
+        const r = await api('GET', `${T()}/threads/${id}/messages`);
+        hub.chat = { id, name: r.thread.name || 'Customer', open: r.thread.lastInboundAt && Date.now() - new Date(r.thread.lastInboundAt) < 24 * 3600e3, messages: r.messages };
+      }
+      const it = hub.data[ch]?.items.find((x) => x.id === id); if (it) { it.unread = 0; paintHubCard(ch); }
+      paintPanelChat();
+    } catch (err) { toast('Could not open chat', err.message, { kind: 'error' }); }
+  }
+  function paintPanelChat() {
+    const ch = hub.open; const c = hub.chat; const el = $('#hub-panel'); if (!el || !c) return;
+    el.innerHTML = `<div class="hp-head"><button class="btn icon ghost" id="hp-back" aria-label="Back">${icon('back')}</button>${avatar(c.name, c.id)}<div class="grow"><strong>${esc(c.name)}</strong><small>${chBadge(ch)} ${esc(CH[ch].label)}</small></div><a class="btn sm" href="${ch === 'whatsapp' ? `#/inbox/${esc(c.id)}` : `#/home/${esc(c.id)}`}">Full chat</a><button class="btn icon ghost" id="hp-close" aria-label="Close">${icon('x')}</button></div>
+      <div class="messages oi-messages hp-msgs" id="hp-msgs">${c.messages.map((m) => `<div class="msg ${m.direction === 'in' ? 'in' : 'out'}"><div class="bubble">${esc(m.text)}<span class="meta">${esc(m.sentBy === 'ai' ? 'AI · ' : m.sentBy === 'bot' ? 'Bot · ' : m.direction === 'out' ? 'You · ' : '')}${esc(new Date(m.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</span></div></div>`).join('')}</div>
+      <div class="composer hp-composer">${c.open ? `<textarea class="input" id="hp-text" rows="1" placeholder="Reply (pauses the AI for this chat)"></textarea><button class="btn primary" id="hp-send">${icon('send')}</button>` : `<div class="composer-note">${icon('clock', 'sm')} 24-hour reply window is closed.</div>`}</div>`;
+    hydrateIcons(el);
+    const m = $('#hp-msgs'); m.scrollTop = m.scrollHeight;
+    $('#hp-back').addEventListener('click', () => { hub.chat = null; paintPanel(); });
+    $('#hp-close').addEventListener('click', closePanel);
+    $('#hp-text')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#hp-send').click(); } });
+    $('#hp-send')?.addEventListener('click', async (e) => {
+      const ta = $('#hp-text'); const text = ta.value.trim(); if (!text) return;
+      await busy(e.currentTarget, async () => {
+        try {
+          if (ch === 'whatsapp') await api('POST', `/chats/${state.tenantId}/${c.id}/messages`, { text });
+          else await api('POST', `${T()}/threads/${c.id}/messages`, { text });
+          ta.value = '';
+          if (ch !== 'whatsapp') return; // social replies arrive through the live event
+        } catch (err) { toast('Not sent', err.message, { kind: 'error' }); }
+      });
+    });
+  }
+  /** Live events → hub cards and the open panel. */
+  function hubLive(event, data) {
+    if (state.route.page !== 'hub') return;
+    if (event === 'message:new' && data?.message) {
+      const msg = data.message; const d = hub.data.whatsapp; if (!d) return;
+      const lead = data.lead || {};
+      const it = { id: msg.phone, name: lead.name || `+${msg.phone}`, preview: msg.text || '', at: msg.createdAt, unread: lead.unreadCount ?? 0, ai: !lead.botPaused };
+      d.items = [it, ...d.items.filter((x) => x.id !== msg.phone)]; d.unread = d.items.filter((x) => x.unread).length;
+      paintHubCard('whatsapp'); flashCard('whatsapp');
+      if (hub.open === 'whatsapp') { if (hub.chat?.id === msg.phone) { hub.chat.messages.push({ _id: msg._id, direction: msg.direction, sentBy: msg.sentBy, text: msg.text || `[${msg.type}]`, createdAt: msg.createdAt }); if (msg.direction === 'in') hub.chat.open = true; paintPanelChat(); } else if (!hub.chat) paintPanel(); }
+    } else if (event === 'social:message' && data?.thread) {
+      const t = data.thread; const ch = t.channel; const d = hub.data[ch]; if (!d) return;
+      const it = { id: t._id, name: t.name || 'Customer', preview: t.lastPreview, at: t.lastMessageAt, unread: t.unread, ai: !t.aiPaused, source: t.source };
+      d.items = [it, ...d.items.filter((x) => x.id !== t._id)]; d.unread = d.items.filter((x) => x.unread).length;
+      paintHubCard(ch); flashCard(ch);
+      if (hub.open === ch) { if (hub.chat?.id === t._id) { if (!hub.chat.messages.some((m) => m._id === data.message._id)) hub.chat.messages.push(data.message); if (data.message.direction === 'in') hub.chat.open = true; paintPanelChat(); } else if (!hub.chat) paintPanel(); }
+    }
+  }
+  const flashCard = (ch) => { const c = $(`.hub-${ch}`); if (!c) return; c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); };
+
+  // ============================================================
   // Live updates
   // ============================================================
   function onLive(event, data) {
+    hubLive(event, data);
     if (event === 'social:message' && data?.thread) {
       if (state.route.page === 'home') {
         const ib = omni.inbox; const t = data.thread;
@@ -767,7 +890,8 @@ window.OmniModule = function OmniModule(BX) {
 
   return {
     pages: {
-      home: { title: 'Omni-Inbox', icon: 'layers', render: renderOmniInbox, flush: true },
+      hub: { title: 'Home', icon: 'home', render: renderHub },
+      home:{ title: 'Omni-Inbox', icon: 'layers', render: renderOmniInbox, flush: true },
       whatsapp: { title: 'WhatsApp', icon: 'chat', render: renderWhatsApp },
       instagram: { title: 'Instagram', icon: 'image', render: renderInstagram },
       facebook: { title: 'Facebook', icon: 'users', render: renderFacebook },

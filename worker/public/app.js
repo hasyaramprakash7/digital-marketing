@@ -657,7 +657,7 @@
     if (d.type !== 'open' || !state.auth) return;
     if (d.tenantId && isAdmin() && d.tenantId !== state.tenantId && state.tenants.some((t) => t._id === d.tenantId)) await selectTenant(d.tenantId, { silent: true });
     location.hash = (d.url || '/#/overview').replace(/^\/?/, '').replace(/^[^#]*/, '');
-    if (location.hash === '') location.hash = '#/overview';
+    if (location.hash === '') location.hash = OMNI ? '#/hub' : '#/overview';
   });
 
   // ---- Install as an app ----
@@ -876,7 +876,7 @@
       else if (msg.event === 'message:status') onLiveStatus(msg.data);
       else if (msg.event === 'lead:update') onLeadUpdate(msg.data.lead);
       else if (msg.event === 'alert') onLiveAlert(msg.data);
-      else OMNI?.onLive(msg.event, msg.data);
+      OMNI?.onLive(msg.event, msg.data);
     };
     ws.onclose = () => { clearInterval(live.ping); retryLater(); };
   }
@@ -978,7 +978,7 @@
     const link = (p, extra = '') => `<a href="#/${p}" data-page="${p}" title="${esc(PAGES[p].title)}">${icon(PAGES[p].icon)}<span>${PAGES[p].title}</span>${extra}</a>`;
     $('#nav').innerHTML = `
       <div class="nav-label">Workspace</div>
-      ${link('overview')}${OMNI ? link('home') : ''}${link('inbox', `<span class="badge" id="nav-unread" ${state.unreadChats ? '' : 'hidden'}>${state.unreadChats}</span>`)}${link('leads')}${link('confirmed')}${link('broadcast')}
+      ${OMNI ? link('hub') : ''}${link('overview')}${OMNI ? link('home') : ''}${link('inbox', `<span class="badge" id="nav-unread" ${state.unreadChats ? '' : 'hidden'}>${state.unreadChats}</span>`)}${link('leads')}${link('confirmed')}${link('broadcast')}
       ${OMNI ? `<div class="nav-label">Grow</div>${OMNI.nav.grow.filter((p) => p !== 'home').map((p) => link(p)).join('')}` : ''}
       <div class="nav-label">Configure</div>
       ${OMNI ? OMNI.nav.setup.map((p) => link(p)).join('') : ''}${link('flow')}${link('catalog')}${link('ai')}${link('profile')}${link('settings')}${link('team')}
@@ -987,12 +987,12 @@
     $$('#nav a').forEach((a) => a.addEventListener('click', () => $('#shell').classList.remove('nav-open')));
     // Phone: app-style tab bar. "More" opens the full menu as a drawer.
     const tab = (p, label, extra = '') => `<a href="#/${p}" data-page="${p}">${icon(PAGES[p].icon)}<span>${label}</span>${extra}</a>`;
-    $('#tabbar').innerHTML = `${tab('overview', 'Home')}${tab('inbox', 'Inbox', `<span class="badge nav-unread" ${state.unreadChats ? '' : 'hidden'}>${state.unreadChats}</span>`)}${tab('leads', 'Leads')}${tab('broadcast', 'Broadcast')}
+    $('#tabbar').innerHTML = `${OMNI ? tab('hub', 'Home') : tab('overview', 'Home')}${tab('inbox', 'Inbox', `<span class="badge nav-unread" ${state.unreadChats ? '' : 'hidden'}>${state.unreadChats}</span>`)}${tab('leads', 'Leads')}${tab('broadcast', 'Broadcast')}
       <button type="button" id="tab-more">${icon('menu')}<span>More</span></button>`;
     $('#tab-more').addEventListener('click', () => $('#shell').classList.add('nav-open'));
     markActiveTab();
   }
-  const TAB_PAGES = ['overview', 'inbox', 'leads', 'broadcast'];
+  const TAB_PAGES = ['hub', 'overview', 'inbox', 'leads', 'broadcast'];
   function markActiveTab() {
     const p = state.route?.page;
     $$('#tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.page === p));
@@ -1034,8 +1034,8 @@
   function route() {
     lastHash = location.hash;
     if (!state.auth) return;
-    const [, page = 'overview', arg = null] = (location.hash || '#/overview').split('/');
-    let p = PAGES[page] ? page : 'overview';
+    const [, page = OMNI ? 'hub' : 'overview', arg = null] = (location.hash || (OMNI ? '#/hub' : '#/overview')).split('/');
+    let p = PAGES[page] ? page : (OMNI ? 'hub' : 'overview');
     if (PAGES[p].admin && !isAdmin()) p = 'overview';
     const prev = state.route.page;
     state.route = { page: p, arg: arg ? decodeURIComponent(arg) : null };

@@ -53,7 +53,7 @@ export function registerOmni(app, { tenantAccess, requireAdmin, fail, limited, c
   });
 
   // ---------------- Meta connect (Facebook Login for Business / Embedded Signup) ----------------
-  app.get(`${T}/meta/config`, tenantAccess(), (c) => c.json({ success: true, appId: c.env.META_APP_ID || null, configId: c.env.META_CONFIG_ID || null, waConfigId: c.env.META_WA_CONFIG_ID || c.env.META_CONFIG_ID || null, version: graphVersion(c.env) }));
+  app.get(`${T}/meta/config`, tenantAccess(), (c) => c.json({ success: true, appId: c.env.META_APP_ID || null, configId: c.env.META_CONFIG_ID || null, waConfigId: c.env.META_WA_CONFIG_ID || null, version: graphVersion(c.env) }));
 
   /** { code } from the popup, or { accessToken } pasted by an admin / owner → assets to pick from. */
   app.post(`${T}/meta/connect`, tenantAccess(), async (c) => {
