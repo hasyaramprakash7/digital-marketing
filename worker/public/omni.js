@@ -621,7 +621,7 @@ window.OmniModule = function OmniModule(BX) {
       <dt>WhatsApp</dt><dd>${s.setup.whatsapp ? `<span class="pill d-READ">Connected</span> <code>${esc(state.tenant.phoneNumberId)}</code>` : '<span class="muted">Not connected</span>'}</dd>
       <dt>Ad account</dt><dd>${conn.adAccountName ? `${esc(conn.adAccountName)} <small class="muted">${esc(conn.adAccountId)}</small>` : '<span class="muted">Not picked</span>'}</dd>
       <dt>Conversions API</dt><dd>${conn.datasetId ? `<span class="pill d-READ">Dataset ${esc(conn.datasetId)}</span>` : '<button class="btn sm" type="button" id="mc-dataset">Create dataset</button>'}</dd></dl>` : '';
-    return `${rows}<div class="row wrap"><button class="btn primary" type="button" id="mc-login">${icon('external')}${conn?.connected ? 'Reconnect' : 'Connect'} Meta accounts</button><button class="btn" type="button" id="mc-pick" ${conn?.connected ? '' : 'hidden'}>${icon('sliders')}Choose Page / ad account</button><button class="btn ghost" type="button" id="mc-token">${icon('key')}Paste an access token</button>${conn?.connected ? `<button class="btn ghost danger" type="button" id="mc-off">${icon('x')}Disconnect</button>` : ''}</div>
+    return `${rows}<div class="row wrap"><button class="btn primary" type="button" id="mc-login">${icon('external')}${conn?.connected ? 'Reconnect' : 'Connect'} Meta accounts</button><button class="btn" type="button" id="mc-pick" ${conn?.connected ? '' : 'hidden'}>${icon('sliders')}Choose Page / ad account</button><button class="btn ghost" type="button" id="mc-redirect">${icon('external')}Popup blocked? Sign in on Facebook</button><button class="btn ghost" type="button" id="mc-token">${icon('key')}Paste an access token</button>${conn?.connected ? `<button class="btn ghost danger" type="button" id="mc-off">${icon('x')}Disconnect</button>` : ''}</div>
       <p class="hint" id="mc-hint">Opens Meta's official <strong>Facebook Login for Business</strong> popup (Embedded Signup). Pick your Page, Instagram, WhatsApp Business account and Ad account there.</p>`;
   }
   let fbSdk = null;
@@ -651,6 +651,10 @@ window.OmniModule = function OmniModule(BX) {
         pickAssets(r);
       } catch (err) { toast('Meta connection failed', err.message, { kind: 'error', timeout: 9000 }); }
     };
+    finishMetaReturn();
+    $('#mc-redirect')?.addEventListener('click', async () => {
+      try { location.href = (await api('GET', `${T()}/meta/oauth-url`)).url; } catch (err) { toast('Facebook Login is not available', err.message, { kind: 'warn' }); }
+    });
     $('#mc-login')?.addEventListener('click', async (e) => {
       const cfg = await api('GET', `${T()}/meta/config`).catch(() => ({}));
       if (!cfg.appId || !cfg.configId) { toast('Facebook Login is not configured yet', 'The admin must set META_APP_ID and META_CONFIG_ID. You can paste an access token meanwhile.', { kind: 'warn', timeout: 9000 }); return; }
@@ -745,6 +749,17 @@ window.OmniModule = function OmniModule(BX) {
     });
   }
   $('#signup-btn')?.addEventListener('click', showSignup);
+  // Facebook redirect sign-in (used when the popup is blocked): finish the connection after coming back.
+  const metaReturn = (() => { const q = new URLSearchParams(location.search); const st = q.get('state') || ''; return q.get('code') && st.startsWith('meta:') ? { code: q.get('code'), tid: st.slice(5) } : null; })();
+  const metaResult = new URLSearchParams(location.search).get('meta');
+  if (metaResult) { history.replaceState(null, '', `${location.pathname}#/setup`); setTimeout(() => (metaResult === 'connected' ? toast('Meta accounts connected', 'Choose or check your Page and ad account in Setup.') : toast('Meta connection not finished', decodeURIComponent(metaResult), { kind: 'warn', timeout: 9000 })), 1500); }
+  async function finishMetaReturn() {
+    if (!metaReturn || metaReturn.done || state.tenantId !== metaReturn.tid) return;
+    metaReturn.done = true;
+    history.replaceState(null, '', `${location.pathname}#/setup`);
+    try { const r = await api('POST', `/omni/${metaReturn.tid}/meta/connect`, { code: metaReturn.code, redirectUri: `${location.origin}/` }); omni.summary = null; pickAssets(r); }
+    catch (err) { toast('Meta connection failed', err.message, { kind: 'error', timeout: 9000 }); }
+  }
 
   // ============================================================
   // Home hub: WhatsApp · Instagram · Facebook cards → live side panel

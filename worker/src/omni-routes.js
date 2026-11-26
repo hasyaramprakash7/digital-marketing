@@ -1,6 +1,6 @@
 // Dashboard API for the all-in-one marketing modules: Meta connect, omni-inbox, Instagram, Facebook,
 // content scheduler, Ads Hub, CRM & bookings, shared AI brain, WhatsApp templates / drips, and website sign-up.
-import { newId, encryptToken, generateApiKey } from './lib/crypto.js';
+import { newId, encryptToken, generateApiKey, signWsTicket, verifyWsTicket } from './lib/crypto.js';
 import { json, nowIso, normalizePhone, isValidPhone } from './lib/text.js';
 import { getTenant, updateTenant, insertTenant, publicTenant, upsertLead, updateLeads, rowToLead, getTenantByPhoneNumberId, tenantAccessToken } from './lib/db.js';
 import { publish } from './lib/chatlog.js';
@@ -65,7 +65,7 @@ export function registerOmni(app, { tenantAccess, requireAdmin, fail, limited, c
         const assets = await discoverAssets(c.env, await userToken(c.env, await getConnection(c.env, id)));
         return c.json({ success: true, pages: assets.pages, adAccounts: assets.adAccounts, warnings: assets.errors });
       }
-      if (b.code) { const r = await exchangeCode(c.env, String(b.code)); token = r.access_token; expires = r.expires_in; }
+      if (b.code) { const r = await exchangeCode(c.env, String(b.code), typeof b.redirectUri === 'string' && b.redirectUri.startsWith(new URL(c.req.url).origin) ? b.redirectUri : undefined); token = r.access_token; expires = r.expires_in; }
       if (!token) return fail(c, 400, 'Sign in with Facebook or paste an access token.');
       const ll = await longLived(c.env, token); token = ll.access_token; expires = ll.expires_in || expires;
       await saveConnection(c.env, id, { userToken: token, tokenExpiresAt: expires ? new Date(Date.now() + expires * 1000).toISOString() : null });
@@ -87,6 +87,39 @@ export function registerOmni(app, { tenantAccess, requireAdmin, fail, limited, c
       const assets = await discoverAssets(c.env, token);
       return c.json({ success: true, pages: assets.pages, adAccounts: assets.adAccounts, warnings: assets.errors, whatsapp: waResult });
     } catch (err) { return metaFail(c, err); }
+  });
+
+  /** Facebook Login by redirect: a signed, 10-minute state ties the callback to this business. */
+  const callbackUrl = (c) => `${new URL(c.req.url).origin}/auth/meta/callback`;
+  app.get(`${T}/meta/oauth-url`, tenantAccess(), async (c) => {
+    if (!c.env.META_APP_ID || !c.env.META_CONFIG_ID) return fail(c, 400, 'Facebook Login is not configured.');
+    const state = `${tid(c)}~${await signWsTicket(c.env, `meta:${tid(c)}`, 600)}`;
+    const url = `https://www.facebook.com/${graphVersion(c.env)}/dialog/oauth?${new URLSearchParams({ client_id: c.env.META_APP_ID, config_id: c.env.META_CONFIG_ID, response_type: 'code', override_default_response_type: 'true', redirect_uri: callbackUrl(c), state })}`;
+    return c.json({ success: true, url });
+  });
+  app.get('/auth/meta/callback', async (c) => {
+    const { code, state = '', error_description: why } = c.req.query();
+    const [id, ticket] = state.split('~');
+    const back = (q) => c.redirect(`/?meta=${q}#/setup`);
+    if (!code) return back(encodeURIComponent(why || 'cancelled'));
+    if (!isUuid(id) || !(await verifyWsTicket(c.env, ticket, `meta:${id}`))) return back('expired');
+    try {
+      const r = await exchangeCode(c.env, code, callbackUrl(c));
+      const ll = await longLived(c.env, r.access_token);
+      const expires = ll.expires_in || r.expires_in;
+      await saveConnection(c.env, id, { userToken: ll.access_token, tokenExpiresAt: expires ? new Date(Date.now() + expires * 1000).toISOString() : null });
+      // One Page / one ad account: pick them straight away.
+      const assets = await discoverAssets(c.env, ll.access_token);
+      const page = assets._pages.length === 1 ? assets._pages[0] : null;
+      const fields = {};
+      if (page?.access_token) {
+        Object.assign(fields, { pageId: page.id, pageName: page.name, pageToken: page.access_token, igUserId: page.instagram_business_account?.id || null, igUsername: page.instagram_business_account?.username || null });
+        fields.webhooksOk = await subscribePage(c.env, page.id, page.access_token).then(() => true).catch(() => false);
+      }
+      if (assets.adAccounts.length === 1) { const a = assets.adAccounts[0]; Object.assign(fields, { adAccountId: a.id, adAccountName: a.name, adCurrency: a.currency, adAccountStatus: a.status }); }
+      if (Object.keys(fields).length) await saveConnection(c.env, id, fields);
+      return back('connected');
+    } catch (err) { console.error('[Meta] callback failed:', err.message); return back(encodeURIComponent(err.message.slice(0, 120))); }
   });
 
   app.post(`${T}/meta/select`, tenantAccess(), async (c) => {
