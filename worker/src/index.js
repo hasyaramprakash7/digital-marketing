@@ -514,6 +514,13 @@ app.post('/api/tenants/:tid/meta-setup', requireAdmin, async (c) => {
     out.register = await graph(c, t, 'POST', `${t.phoneNumberId}/register`, { messaging_product: 'whatsapp', pin });
     if (!out.register.ok) out.success = false;
   }
+  // template: { name, language, category, components } → submit a message template for Meta's review.
+  if (b.template) {
+    const { name, language = 'en', category = 'MARKETING', components } = b.template;
+    if (!/^[a-z0-9_]{1,512}$/.test(String(name || '')) || !Array.isArray(components)) return fail(c, 400, 'Template needs a lowercase name and components.');
+    out.template = await graph(c, t, 'POST', `${t.wabaId}/message_templates`, { name, language, category, components });
+    if (!out.template.ok) out.success = false;
+  }
   return c.json(out, out.success ? 200 : 502);
 });
 
