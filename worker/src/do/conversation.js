@@ -87,6 +87,7 @@ export class ConversationDO extends DurableObject {
       const expect = !step ? '' : step.type === 'slots' ? 'a day and time for a visit or appointment (e.g. "tomorrow at 3")'
         : step.input === 'location' ? 'an area name or a 6-digit pincode'
           : step.input === 'name' ? 'their name'
+          : step.input === 'file' ? 'a resume / document upload, or "later"'
             : step.type === 'choice' ? `one of: ${step.options.map((o) => o.title).join(', ')}` : '';
       const saved = await saveInboundMedia(this.env, { tenantId, accessToken: await tenantAccessToken(this.env, tenant), message, voiceLanguage: tenant.ai?.voiceLanguage || 'te', customerLanguage: known?.language || null, expect, context: `${tenant.profile?.displayName || tenant.businessName} (${String(tenant.industry || 'business').replace(/_/g, ' ')})` });
       if (saved) msg = { ...message, _media: saved };

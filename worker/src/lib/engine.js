@@ -627,6 +627,17 @@ export class Conversation {
       if (at.getTime() <= Date.now()) return { passed: true };
       return { value: formatSlotLong(at), bookedAt: at.toISOString() };
     }
+    if (step.type === 'question' && step.input === 'file') {
+      // Resume / document upload: the ConversationDO already copied the file to private storage (message._media).
+      if (['document', 'image'].includes(message.type)) {
+        const m = message._media;
+        if (m?.tooLarge) return { invalid: true };
+        const file = m?.key ? m.key.split('/').pop() : null;
+        return { value: (m?.filename || message.document?.filename || (message.type === 'image' ? 'Photo of resume' : 'Resume')).slice(0, 120), file };
+      }
+      if (/^(later|skip|not now|no resume|don'?t have|dont have|i don'?t have)\b/i.test(text)) return { value: 'Will share later' };
+      return ['audio', 'voice', 'video', 'sticker'].includes(message.type) ? { invalid: true } : null; // typed text: the AI may answer it
+    }
     if (step.type === 'question') {
       if (!text) return null;
       switch (step.input) {
@@ -649,7 +660,7 @@ export class Conversation {
     if (r.bookedAt) set.bookedAt = r.bookedAt;
     if (r.point) this.state.point = r.point; // nearest projects first from now on
     if (r.area) this.state.area = r.area;    // and only that area's projects, when it has some
-    await this.saveLead({ set, mergeData: { [step.field]: r.value, ...(r.point ? { [`${step.field}_map`]: mapsLink(r.point) } : {}) } });
+    await this.saveLead({ set, mergeData: { [step.field]: r.value, ...(r.point ? { [`${step.field}_map`]: mapsLink(r.point) } : {}), ...(r.file ? { [`${step.field}_file`]: r.file } : {}) } });
     this._catalog = null;
     await this.raiseStatus(step.setStatus);
     this.state.unexpected = 0;

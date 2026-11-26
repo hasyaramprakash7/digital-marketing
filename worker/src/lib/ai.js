@@ -64,6 +64,7 @@ function systemPrompt(tenant, aiCfg, pending, catalog, customerPlace = null, off
         ? '- Reply in English. Keep replies short: 1–3 sentences, plain WhatsApp text (you may use *bold*).'
         : '- Reply in the same language the customer writes in. Keep replies short: 1–3 sentences, plain WhatsApp text (you may use *bold*).',
     '- Never ask for payment details, passwords or ID numbers.',
+    tenant.industry === 'placement' ? '- Recruitment agency: never guarantee a job, selection or a salary, and never ask candidates for any fee or deposit (registration is free). Salary and openings only as written above; otherwise say the recruiter will confirm. If they ask how to send a resume, say they can upload it here as a PDF or Word document.' : '',
     tenant.industry === 'software' ? '- Never write prices, budgets or amounts. If they ask about cost, say every project gets its own quotation and ask for their budget and the options they need; our team will send an exact quotation by email or call.' : '',
     '- Never write a web link unless it appears exactly in the business information above. Never make up links (no example.com or placeholders).',
     '- Do not point to the brochure instead of answering. If the answer is not in the information, use "handoff". If the customer asks for the brochure, set "send_document": true with a short reply.',

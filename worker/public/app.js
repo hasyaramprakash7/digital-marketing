@@ -1410,7 +1410,7 @@
       <div class="details-bar"><button type="button" class="btn icon ghost" id="details-close" aria-label="Close customer details">${icon('x')}</button><strong>Customer details</strong></div>
       <div class="details-head">${avatar(l.name, l.phone)}<div class="name">${esc(displayName(l))}</div>
         <a href="tel:+${esc(l.phone)}" class="small">${icon('phone', 'sm')} ${esc(fmtPhone(l.phone))}</a>${statusPill(l.status)}</div>
-      <div class="details-section"><h4>Answers</h4>${answers.length ? `<dl class="kv">${answers.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(l.data[f.field])}</dd>`).join('')}</dl>` : '<p class="muted small">No answers yet.</p>'}</div>
+      <div class="details-section"><h4>Answers</h4>${answers.length ? `<dl class="kv">${answers.map((f) => `<dt>${esc(f.label)}</dt><dd>${l.data[`${f.field}_file`] ? `<a class="attach media-slot" data-media="${esc(l.data[`${f.field}_file`])}" data-kind="file" download="${esc(l.data[f.field])}" target="_blank" rel="noopener">${icon('file', 'sm')} ${esc(l.data[f.field])}</a>` : esc(l.data[f.field])}</dd>`).join('')}</dl>` : '<p class="muted small">No answers yet.</p>'}</div>
       ${l.bookedAt && new Date(l.bookedAt) > new Date() ? `<div class="details-section"><div class="banner green">${icon('calendar')}<div><strong>Booked</strong><br>${esc(bookedLabel(l))}</div></div></div>` : ''}
       <div class="details-section"><h4>Broadcast</h4><dl class="kv">
         <dt>Delivery</dt><dd>${deliveryPill(l)}</dd><dt>Last sent</dt><dd>${l.lastBroadcastAt ? esc(new Date(l.lastBroadcastAt).toLocaleString()) : '—'}</dd>
@@ -2050,7 +2050,7 @@
     send: { label: 'Send', icon: 'send', hint: 'PDF, location or a message' },
     finish: { label: 'Finish', icon: 'flag', hint: 'Confirm & alert your team' },
   };
-  const INPUTS = [['text', 'Any text'], ['name', 'Name'], ['email', 'Email'], ['phone', 'Phone number'], ['number', 'Number'], ['date', 'Date'], ['location', 'Location — "Send location" button, area name or pincode']];
+  const INPUTS = [['text', 'Any text'], ['name', 'Name'], ['email', 'Email'], ['phone', 'Phone number'], ['number', 'Number'], ['date', 'Date'], ['location', 'Location — "Send location" button, area name or pincode'], ['file', 'File upload — resume / document (PDF, Word or photo)']];
   const DAYS = [['TOMORROW', 'Tomorrow'], ['MON', 'Monday'], ['TUE', 'Tuesday'], ['WED', 'Wednesday'], ['THU', 'Thursday'], ['FRI', 'Friday'], ['SAT', 'Saturday'], ['SUN', 'Sunday']];
   const MESSAGE_LABELS = {
     completed: ['After the flow is finished', 'Reply to later messages (when the AI is off or can’t answer).'],
@@ -2386,7 +2386,7 @@
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     return out.sort((a, b) => a - b).map((at) => { const t = at.toLocaleTimeString([], { hour: 'numeric', minute: at.getMinutes() ? '2-digit' : undefined }); return sameDay(at, tomorrow) ? `Tomorrow, ${t}` : `${at.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${t}`; });
   }
-  const SAMPLE = { name: 'Priya Sharma', email: 'priya@example.com', phone: '+91 98765 43210', number: '29', date: '15 Dec', text: 'I would like to know more.', location: '📍 Kokapet, Hyderabad 500075' };
+  const SAMPLE = { name: 'Priya Sharma', email: 'priya@example.com', phone: '+91 98765 43210', number: '29', date: '15 Dec', text: 'I would like to know more.', location: '📍 Kokapet, Hyderabad 500075', file: '📄 Priya_Sharma_Resume.pdf' };
   function renderFlowPreview() {
     const el = $('#preview'); if (!el) return;
     const d = state.builder.draft; const p = state.tenant.profile || {};
@@ -2451,6 +2451,7 @@
     coaching: { title: 'Courses', one: 'course', ex: ['JEE Foundation', '₹45,000 / year', 'Class 9–10', 'Weekend batches, online or at the centre'] },
     retail: { title: 'Products', one: 'product', ex: ['Cotton Kurta', '₹899', 'Women', 'Sizes S–XXL, 5 colours'] },
     software: { title: 'Services & packages', one: 'service', ex: ['Custom MVP / Web Portal', 'from ₹5 Lakh', 'Fixed scope', 'UI/UX, full-stack build, deployment, 100% source ownership'] },
+    placement: { title: 'Job openings', one: 'opening', ex: ['Java Developer (Fresher)', '₹3.5 – 5 LPA', 'IT / Software', 'B.Tech 2024/25, Java + SQL, Hyderabad, 5 openings'] },
     general: { title: 'Products & services', one: 'item', ex: ['Website design', 'from ₹15,000', 'Services', '5 pages, mobile friendly, 2 weeks'] },
   };
   // Products & services belong to one layout (flow template). Customers see the selected layout's items.

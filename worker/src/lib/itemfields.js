@@ -54,6 +54,14 @@ export const ITEM_FIELDS = {
     txt('stack', 'Tech stack', 'React, Node.js, Cloudflare'),
     txt('includes', 'Includes', 'UI/UX, deployment, 30 days support'),
   ],
+  placement: [
+    txt('company', 'Hiring company', 'Confidential / MNC, Hyderabad'),
+    sel('experience', 'Experience', ['Fresher', '0–2 years', '2–5 years', '5+ years']),
+    txt('location', 'Job location', 'Hyderabad'),
+    txt('eligibility', 'Eligibility', 'B.Tech / MCA, 2024–25 pass-outs'),
+    txt('openings', 'Openings', '10 positions'),
+    sel('mode', 'Work mode', ['Work from office', 'Hybrid', 'Remote']),
+  ],
   general: [
     txt('duration', 'Duration / delivery', '2 weeks'),
     sel('availability', 'Availability', ['Available', 'Limited', 'Not available']),

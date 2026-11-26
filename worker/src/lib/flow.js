@@ -3,7 +3,7 @@ import { DEFAULT_MESSAGES } from './templates.js';
 import { flowStrings, stringLimit } from './lang.js';
 
 export const STEP_TYPES = ['choice', 'question', 'slots', 'send', 'finish'];
-export const QUESTION_INPUTS = ['text', 'name', 'email', 'phone', 'number', 'date', 'location'];
+export const QUESTION_INPUTS = ['text', 'name', 'email', 'phone', 'number', 'date', 'location', 'file'];
 export const SEND_KINDS = ['text', 'document', 'location', 'catalog'];
 const ITEM_ID_RE = /^[0-9a-f-]{36}$/i;
 const itemId = (v) => (ITEM_ID_RE.test(String(v || '')) ? String(v) : null);

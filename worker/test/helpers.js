@@ -33,7 +33,7 @@ export async function setup() {
   const { Conversation } = await import(lib('engine.js'));
 
   /** A new customer (optionally with a known language). */
-  function newChat({ language = null, phone = '919111111111', refuse = ['team_lead_alert'], templates = null, state: initial } = {}) {
+  function newChat({ language = null, phone = '919111111111', refuse = ['team_lead_alert'], templates = null, state: initial, tenant: ownTenant = null } = {}) {
     store.lead = { name: '', status: 'NEW', data: {}, language };
     const sent = [];
     // The fake WhatsApp refuses the template names in `refuse` (like Meta does for unapproved ones).
@@ -45,7 +45,7 @@ export async function setup() {
     let state = initial;
     const send = async (message) => {
       const from = sent.length;
-      const tenant = structuredClone(TENANT); if (templates) tenant.templates = { ...tenant.templates, ...templates };
+      const tenant = structuredClone(ownTenant || TENANT); if (templates) tenant.templates = { ...tenant.templates, ...templates };
       const c = new Conversation({ env: {}, tenant, lead: store.lead, state, phone,
         bot: client('bot'), ai: client('ai'), admin: client('admin', true) });
       state = await c.handle(message);
@@ -58,6 +58,7 @@ export async function setup() {
       text: (body) => send({ type: 'text', text: { body } }),
       voice: (body) => send({ type: 'text', voice: true, text: { body } }),
       unclearVoice: () => send({ type: 'audio', voice: true, unclear: true, audio: {} }),
+      raw: (message) => send(message),
       tap: (id) => send({ type: 'interactive', interactive: { type: 'button_reply', button_reply: { id } } }),
       pick: (id) => send({ type: 'interactive', interactive: { type: 'list_reply', list_reply: { id } } }),
       /** Taps the option whose title contains `title` in the last buttons/list the bot sent. */
