@@ -786,6 +786,7 @@
   let switchSeq = 0;
   /** Everything kept in memory for one business: cleared on every switch so another account's data never shows. */
   function resetTenantMemory() {
+    OMNI?.resetTenant?.();
     state.inbox = null; state.builder = null; state.profileDraft = null; state.aiDraft = null; state.catalogAll = [];
     clearInterval(bcTimer); bcTimer = null;
     Object.assign(bcData, { limit: null, reasons: {}, campaigns: [], templates: null, tplError: '', msg: null });
@@ -875,6 +876,7 @@
       else if (msg.event === 'message:status') onLiveStatus(msg.data);
       else if (msg.event === 'lead:update') onLeadUpdate(msg.data.lead);
       else if (msg.event === 'alert') onLiveAlert(msg.data);
+      else OMNI?.onLive(msg.event, msg.data);
     };
     ws.onclose = () => { clearInterval(live.ping); retryLater(); };
   }
@@ -968,14 +970,19 @@
     activity: { title: 'Activity log', icon: 'activity', render: renderActivity },
     team: { title: 'Team & security', icon: 'shield', render: renderTeam },
   };
+  // Growth suite (omni.js): Omni-Inbox, Instagram, Facebook, Content, Ads Hub, CRM, Setup — gets the app's helpers.
+  const BX = { $, $$, esc, icon, api, toast, modal, state, hydrateIcons, uploadFile, avatar, relTime, shortWhen, debounce, isAdmin, log, applyTenantPayload, showKey, loadTenants: () => loadTenants() };
+  const OMNI = typeof window.OmniModule === 'function' ? window.OmniModule(BX) : null;
+  if (OMNI) Object.assign(PAGES, OMNI.pages);
   function renderNav() {
     const link = (p, extra = '') => `<a href="#/${p}" data-page="${p}" title="${esc(PAGES[p].title)}">${icon(PAGES[p].icon)}<span>${PAGES[p].title}</span>${extra}</a>`;
     $('#nav').innerHTML = `
       <div class="nav-label">Workspace</div>
-      ${link('overview')}${link('inbox', `<span class="badge" id="nav-unread" ${state.unreadChats ? '' : 'hidden'}>${state.unreadChats}</span>`)}${link('leads')}${link('confirmed')}${link('broadcast')}
+      ${link('overview')}${OMNI ? link('home') : ''}${link('inbox', `<span class="badge" id="nav-unread" ${state.unreadChats ? '' : 'hidden'}>${state.unreadChats}</span>`)}${link('leads')}${link('confirmed')}${link('broadcast')}
+      ${OMNI ? `<div class="nav-label">Grow</div>${OMNI.nav.grow.filter((p) => p !== 'home').map((p) => link(p)).join('')}` : ''}
       <div class="nav-label">Configure</div>
-      ${link('flow')}${link('catalog')}${link('ai')}${link('profile')}${link('settings')}${link('team')}
-      ${isAdmin() ? `<div class="nav-label">Admin</div>${link('clients')}` : ''}
+      ${OMNI ? OMNI.nav.setup.map((p) => link(p)).join('') : ''}${link('flow')}${link('catalog')}${link('ai')}${link('profile')}${link('settings')}${link('team')}
+      ${isAdmin() ? `<div class="nav-label">Admin</div>${link('clients')}${OMNI ? OMNI.nav.admin.map((p) => link(p)).join('') : ''}` : ''}
       ${link('activity')}`;
     $$('#nav a').forEach((a) => a.addEventListener('click', () => $('#shell').classList.remove('nav-open')));
     // Phone: app-style tab bar. "More" opens the full menu as a drawer.
@@ -1042,7 +1049,7 @@
     if (p !== prev) pageEl.scrollTop = 0;
     if (p === 'inbox' && prev === 'inbox' && state.inbox && $('#inbox')) { openChat(state.route.arg); return; }
     if (!state.tenant && !['clients', 'activity'].includes(p)) { pageEl.innerHTML = noTenantHtml(); hydrateIcons(pageEl); return; }
-    PAGES[p].render();
+    Promise.resolve(PAGES[p].render()).then(() => { hydrateIcons(pageEl); OMNI?.afterRoute?.(); }).catch((err) => console.error(err));
     hydrateIcons(pageEl);
   }
   const noTenantHtml = () => `<div class="page-inner"><div class="card"><div class="empty">
@@ -1422,6 +1429,7 @@
       <div class="details-section"><h4>Privacy</h4><p class="muted small" style="margin:0 0 8px">Chats and customer files are kept for 1 year. If this customer asks to be forgotten:</p>
         <button type="button" class="btn sm danger" id="forget-customer">${icon('trash', 'sm')}Delete this customer's data</button></div>`;
     hydrateIcons(el);
+    OMNI?.decorateDetails(el, l);
     $('#forget-customer')?.addEventListener('click', async (e) => {
       if (!confirm(`Delete everything about ${displayName(l)} (+${l.phone})?\n\nThis removes their messages, photos, voice notes, answers and booking. It cannot be undone.`)) return;
       const b = e.currentTarget; b.disabled = true;

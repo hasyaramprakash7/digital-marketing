@@ -17,6 +17,7 @@
   <meta name="format-detection" content="telephone=no" />
   <link rel="preload" as="image" href="/brand-splash-4k.jpg" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/omni.css" />
 </head>
 <body>
   <!-- Opening screen (shown while the app starts) -->
@@ -33,7 +34,7 @@
         <div class="brand-tag">WhatsApp AI</div>
       </div>
       <div>
-        <h1>Your business on WhatsApp — answering, booking and selling, 24×7.</h1>
+        <h1>WhatsApp, Instagram, Facebook &amp; Ads — one AI that answers, books and sells, 24×7.</h1>
         <p>Everything your team needs in one app — on your phone, tablet and computer.</p>
         <div class="hero-features" id="hero-features"></div>
       </div>
@@ -55,6 +56,7 @@
           <button type="submit" class="btn primary" style="height:42px">Sign in</button>
           <p id="login-error" class="form-error" role="alert"></p>
         </form>
+        <p class="muted small" style="text-align:center;margin:14px 0 0">New business? <button type="button" class="link-btn" id="signup-btn">Create an account</button></p>
         <button class="btn install-login" id="install-login" type="button" hidden><span data-icon="download"></span>Install the app</button>
       </div>
     </main>
@@ -97,6 +99,7 @@
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
+  <script src="/omni.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

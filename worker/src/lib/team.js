@@ -176,5 +176,7 @@ export function agentMayDo(method, path) {
   if (method === 'GET') return !/^\/api\/team\//.test(path);
   return /^\/api\/chats\/[^/]+\/[^/]+\/(messages|read)$/.test(path)
     || (method === 'PATCH' && /^\/api\/chats\/[^/]+\/[^/]+$/.test(path))
-    || /^\/api\/(ws-ticket|push)\//.test(path) || /^\/api\/me\//.test(path);
+    || /^\/api\/(ws-ticket|push)\//.test(path) || /^\/api\/me\//.test(path)
+    // Omni-inbox replies / AI take-over and moving CRM cards.
+    || /^\/api\/omni\/[^/]+\/threads\/[^/]+(\/messages)?$/.test(path) || (method === 'PATCH' && /^\/api\/omni\/[^/]+\/contacts\/[^/]+$/.test(path));
 }

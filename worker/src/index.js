@@ -26,6 +26,10 @@ import { geocode, reverseGeocode } from './lib/geo.js';
 import { pushConfigured, saveSubscription, deleteSubscription, getSubscription, sendPush, NOTIFY_KINDS, testPushPayload, markSent, recordAck, deliveryHealth } from './lib/push.js';
 import { takeAiReply, layoutOf, listCatalog, getItem, insertItem, updateItem, deleteItem, MAX_CATALOG_ITEMS } from './lib/db.js';
 
+import { registerOmni } from './omni-routes.js';
+import { ingestSocialWebhook, processSocialEvents, recordCtwaReferral } from './lib/social.js';
+import { marketingTick, noteWhatsAppBilling } from './lib/marketing.js';
+
 export { ConversationDO, BusinessHub };
 
 const app = new Hono();
@@ -50,7 +54,7 @@ app.use('*', async (c, next) => {
 const MAX_BODY = { '/webhook': 2 * 1024 * 1024 };
 app.use('*', async (c, next) => {
   const len = Number(c.req.header('content-length') || 0);
-  const max = MAX_BODY[c.req.path] ?? 12 * 1024 * 1024;   // uploads: 10 MB CSV / 5 MB photos + form overhead
+  const max = MAX_BODY[c.req.path] ?? (/^\/api\/omni\/[^/]+\/media$/.test(c.req.path) ? 100 * 1024 * 1024 : 12 * 1024 * 1024);   // uploads: 10 MB CSV / 5 MB photos + form overhead
   if (len > max) return fail(c, 413, 'Request too large.');
   return next();
 });
@@ -191,6 +195,18 @@ app.post('/webhook', async (c) => {
   let body;
   try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { return c.text('Bad JSON', 400); }
 
+  // Instagram and Facebook Page events (DMs, comments, mentions, instant forms): stored first, then handled.
+  if (body?.object === 'instagram' || body?.object === 'page') {
+    try {
+      const ids = await ingestSocialWebhook(c.env, body);
+      if (ids.length) c.executionCtx.waitUntil(processSocialEvents(c.env, ids).catch((e) => console.error('[Social] processing failed:', e.message)));
+    } catch (err) {
+      console.error('[Webhook] could not store social events, asking Meta to retry:', err.message);
+      return c.text('Retry later', 500);
+    }
+    return c.text('OK');
+  }
+
   const tenants = new Map();
   const tenantFor = async (pnid) => {
     if (!tenants.has(pnid)) tenants.set(pnid, await getTenantByPhoneNumberId(c.env, pnid));
@@ -208,6 +224,8 @@ app.post('/webhook', async (c) => {
         // Messages: stored durably in the chat's Durable Object before we answer Meta.
         for (const m of v.messages || []) {
           if (!m?.id || !m?.from) continue;
+          // Click-to-WhatsApp ad: remember which ad brought them (lead source + ctwa_clid for the Conversions API).
+          if (m.referral) await recordCtwaReferral(c.env, tenant._id, m.from, names.get(m.from) || '', m.referral).catch((e) => console.warn('[CTWA] referral not saved:', e.message));
           const stub = c.env.CONVERSATION.get(c.env.CONVERSATION.idFromName(`${tenant._id}:${m.from}`));
           await stub.enqueue({ tenantId: tenant._id, from: m.from, profileName: names.get(m.from) || null, message: m });
         }
@@ -230,6 +248,7 @@ async function applyStatus(env, tenant, s) {
   const errorText = err ? `${err.code}: ${err.error_data?.details || err.message || err.title || 'Unknown error'}` : null;
   const at = s.timestamp ? new Date(Number(s.timestamp) * 1000).toISOString() : nowIso();
   const msg = await applyMessageStatus(env, tenant._id, s.id, s.status, errorText);
+  await noteWhatsAppBilling(env, tenant._id, err, s.status).catch(() => {});
   const camp = await applyRecipientStatus(env, tenant._id, s.id, s.status, err).catch((e) => { console.warn('[Campaigns] status failed:', e.message); return null; });
   if (camp?.action === 'opted_out') await updateLeads(env, tenant._id, 'phone = ?', [camp.phone], { status: 'COLD' });
   if (camp?.action?.startsWith('pause_')) {
@@ -1043,6 +1062,8 @@ app.get('/api/media/:tid/:file', tenantAccess(), async (c) => {
   return new Response(obj.body, { headers: { 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Content-Length': String(obj.size), 'Cache-Control': 'private, max-age=86400' } });
 });
 
+registerOmni(app, { tenantAccess, requireAdmin, fail, limited, clientIp });
+
 app.notFound((c) => (c.req.path.startsWith('/api/') ? fail(c, 404, 'Not found') : c.env.ASSETS.fetch(c.req.raw)));
 
 /** Admin: what the monitor sees right now (the dashboard's "System health"). */
@@ -1053,7 +1074,7 @@ app.get('/api/monitor', async (c) => {
 
 /** Every 10 minutes: Meta's live limit / quality (every 3 hours per business) and a nudge for running campaigns. */
 async function campaignsTick(env) {
-  const { results } = await env.DB.prepare("SELECT * FROM tenants WHERE is_active = 1 AND phone_number_id IS NOT NULL AND phone_number_id != ''").all();
+  const { results } = await env.DB.prepare("SELECT * FROM tenants WHERE is_active = 1 AND phone_number_id IS NOT NULL AND phone_number_id != '' AND phone_number_id NOT LIKE 'pending-%'").all();
   const tenants = results.map(rowToTenant);
   await refreshMetaLimits(env, { tenants, token: (t) => tenantAccessToken(env, t), notify: (t, p) => env.HUB.get(env.HUB.idFromName(t._id)).notify(t._id, 'broadcast', { ...p, url: '/#/broadcast', tag: 'quality' }) });
   const { results: busy } = await env.DB.prepare("SELECT DISTINCT tenant_id FROM campaigns WHERE status IN ('sending', 'scheduled', 'waiting_limit', 'waiting_hours')").all();
@@ -1071,5 +1092,8 @@ export default {
     // Chat messages and customers' files are kept for RETENTION_DAYS (default 365), then deleted.
     applyRetention(env, Number(env.RETENTION_DAYS) || 365).catch((err) => console.error('[Privacy] retention failed:', err.message)),
     translateCatalogs(env).catch((err) => console.error('[Translate] failed:', err.message)),
+    // Instagram / Facebook: retry stored events, publish scheduled posts, drips, reminders, Meta billing watch.
+    processSocialEvents(env).catch((err) => console.error('[Social] retry failed:', err.message)),
+    marketingTick(env).catch((err) => console.error('[Marketing] tick failed:', err.message)),
   ])),
 };

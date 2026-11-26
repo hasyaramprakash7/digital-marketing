@@ -25,7 +25,7 @@ function catalogFacts(catalog) {
     + '\nIf they ask where a product/project is, give its location and put its id in item_ids: its photo is sent with a map link.';
 }
 
-function businessFacts(tenant) {
+export function businessFacts(tenant) {
   const p = tenant.profile || {};
   const lines = [
     `Business name: ${p.displayName || tenant.businessName}`,
