@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "node scripts/release.mjs",
-    "db:migrate:local": "wrangler d1 migrations apply whatsapp-agent --local",
-    "db:migrate:remote": "wrangler d1 migrations apply whatsapp-agent --remote",
+    "db:migrate:local": "wrangler d1 migrations apply digital-marketing --local",
+    "db:migrate:remote": "wrangler d1 migrations apply digital-marketing --remote",
     "test": "node --test --experimental-test-module-mocks --no-warnings \"test/**/*.test.js\"",
     "deploy:staging": "npm test && wrangler deploy --env staging",
     "db:migrate:staging": "wrangler d1 migrations apply whatsapp-agent-staging --remote --env staging",

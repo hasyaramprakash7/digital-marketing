@@ -48,4 +48,4 @@ All under `/api/omni/:tenantId/…` (same Bearer auth as the rest): `summary`, `
 Without `META_CONFIG_ID` the "Connect" button explains this; a business (or admin) can still paste a system-user token in Setup.
 
 ## Deploy
-`cd worker && npm run deploy` (tests → live DB backup → staging → staging checks → live migration + deploy → health check).
+`cd worker && npm run deploy` → deploys to **https://digital-marketing.hasya7893828468.workers.dev** (own D1 `digital-marketing`, R2 `digital-marketing-media` / `digital-marketing-private`). The original WhatsApp-only app `whatsapp-agent` is not deployed from this repo.

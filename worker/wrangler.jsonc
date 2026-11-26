@@ -1,7 +1,8 @@
 {
-  // WhatsApp agent for any business — one Worker serves the dashboard, API, WebSockets and Meta webhook.
+  // Bluxury Growth Suite (WhatsApp + Instagram + Facebook + Ads + CRM) — its own Worker, database and storage.
+  // The original WhatsApp-only app (whatsapp-agent) is deployed from the old repo and is NOT touched by this config.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "whatsapp-agent",
+  "name": "digital-marketing",
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -17,16 +18,16 @@
 
   // Abuse protection: per-address limits for the dashboard API and for wrong sign-in keys.
   "ratelimits": [
-    { "name": "API_LIMIT", "namespace_id": "4101", "simple": { "limit": 600, "period": 60 } },
-    { "name": "AUTH_LIMIT", "namespace_id": "4102", "simple": { "limit": 20, "period": 60 } }
+    { "name": "API_LIMIT", "namespace_id": "4301", "simple": { "limit": 600, "period": 60 } },
+    { "name": "AUTH_LIMIT", "namespace_id": "4302", "simple": { "limit": 20, "period": 60 } }
   ],
 
   // Businesses, flows, leads and every chat message (SQLite).
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "whatsapp-agent",
-      "database_id": "ec7cb500-d48c-4116-a64a-f5ad5e331864",
+      "database_name": "digital-marketing",
+      "database_id": "e22e5931-7d6a-4d72-9365-bbeec9de8d91",
       "migrations_dir": "migrations"
     }
   ],
@@ -45,8 +46,8 @@
   // MEDIA: public (product photos, brochures — WhatsApp fetches them by link).
   // PRIVATE_MEDIA: customers' photos, voice notes and documents — no public link; read only through /api/media.
   "r2_buckets": [
-    { "binding": "MEDIA", "bucket_name": "rk-interior-media" },
-    { "binding": "PRIVATE_MEDIA", "bucket_name": "whatsapp-agent-private" }
+    { "binding": "MEDIA", "bucket_name": "digital-marketing-media" },
+    { "binding": "PRIVATE_MEDIA", "bucket_name": "digital-marketing-private" }
   ],
 
   // Workers AI for the assistant.
@@ -59,14 +60,17 @@
     "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "GRAPH_API_VERSION": "v25.0",
     "GRAPH_BASE_URL": "https://graph.facebook.com",
-    "R2_PUBLIC_BASE_URL": "https://pub-8d93705764b8407a957deeec1fc05dda.r2.dev",
+    "R2_PUBLIC_BASE_URL": "https://pub-59fc5f2ebdf14abebd310957f7c235f5.r2.dev",
     "SITE_UTC_OFFSET": "+05:30",
     "DEFAULT_BROADCAST_TEMPLATE": "realestate_reengage_v1",
     "DEFAULT_BROADCAST_LANGUAGE": "en",
     "BROADCAST_RATE_PER_SECOND": "10",
     "RETENTION_DAYS": "365",
     // Contact for phone push services (Web Push VAPID "sub")
-    "VAPID_SUBJECT": "https://whatsapp-agent.hasya7893828468.workers.dev"
+    "VAPID_SUBJECT": "https://digital-marketing.hasya7893828468.workers.dev",
+    // Facebook Login for Business (Embedded Signup): fill in from developers.facebook.com, then redeploy.
+    "META_APP_ID": "",
+    "META_CONFIG_ID": ""
   },
   // Secrets (wrangler secret put / .dev.vars): ADMIN_API_KEY, META_APP_SECRET, WHATSAPP_VERIFY_TOKEN, TOKEN_ENCRYPTION_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY.
 
