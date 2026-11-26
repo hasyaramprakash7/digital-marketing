@@ -507,7 +507,36 @@ app.post('/api/tenants/:tid/meta-setup', requireAdmin, async (c) => {
     out.webhook = { callback, ...(await graph(c, t, 'POST', `${t.wabaId}/subscribed_apps`, { override_callback_uri: callback, verify_token: c.env.WHATSAPP_VERIFY_TOKEN })) };
     if (!out.webhook.ok) out.success = false;
   }
+  // register: { pin } → switch a verified number on for the Cloud API (Pending → Connected). The PIN becomes its two-step PIN.
+  if (b.register) {
+    const pin = String(b.register.pin || '');
+    if (!/^\d{6}$/.test(pin)) return fail(c, 400, 'The PIN must be 6 digits.');
+    out.register = await graph(c, t, 'POST', `${t.phoneNumberId}/register`, { messaging_product: 'whatsapp', pin });
+    if (!out.register.ok) out.success = false;
+  }
   return c.json(out, out.success ? 200 : 502);
+});
+
+/** Admin: sets the WhatsApp profile photo from an uploaded JPG/PNG (body = the image bytes). */
+app.post('/api/tenants/:tid/meta-profile-photo', requireAdmin, async (c) => {
+  const t = await getTenant(c.env, c.req.param('tid'));
+  if (!t) return fail(c, 404, 'Not found');
+  const type = (c.req.header('content-type') || '').split(';')[0].trim();
+  if (!['image/jpeg', 'image/png'].includes(type)) return fail(c, 400, 'Send a JPG or PNG image.');
+  const bytes = await c.req.arrayBuffer();
+  if (!bytes.byteLength || bytes.byteLength > 5 * 1024 * 1024) return fail(c, 400, 'The image must be under 5 MB.');
+  const base = `${String(c.env.GRAPH_BASE_URL || 'https://graph.facebook.com').replace(/\/$/, '')}/${c.env.GRAPH_API_VERSION || 'v25.0'}`;
+  const token = await tenantAccessToken(c.env, t);
+  // Resumable upload: start a session on the app, send the bytes, then point the profile at the returned handle.
+  const app = await graph(c, t, 'GET', 'app');
+  if (!app.ok || !app.data?.id) return c.json({ success: false, step: 'app', ...app }, 502);
+  const session = await graph(c, t, 'POST', `${app.data.id}/uploads?file_length=${bytes.byteLength}&file_type=${encodeURIComponent(type)}`);
+  if (!session.ok || !session.data?.id) return c.json({ success: false, step: 'session', ...session }, 502);
+  const up = await fetch(`${base}/${session.data.id}`, { method: 'POST', headers: { Authorization: `OAuth ${token}`, file_offset: '0' }, body: bytes });
+  const handle = (await up.json().catch(() => ({})))?.h;
+  if (!up.ok || !handle) return c.json({ success: false, step: 'upload', status: up.status }, 502);
+  const profile = await graph(c, t, 'POST', `${t.phoneNumberId}/whatsapp_business_profile`, { messaging_product: 'whatsapp', profile_picture_handle: handle });
+  return c.json({ success: profile.ok, profile }, profile.ok ? 200 : 502);
 });
 
 // ---------------- documents (R2) ----------------
